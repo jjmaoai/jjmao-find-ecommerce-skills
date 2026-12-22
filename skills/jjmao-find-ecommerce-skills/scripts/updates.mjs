@@ -6,7 +6,8 @@ import {fileURLToPath} from 'node:url';
 import {validateV2} from './catalog-v2.mjs';
 
 const ROOT=fileURLToPath(new URL('..',import.meta.url));
-const ORIGIN='https://raw.githubusercontent.com/jjmaoai/jjmao-find-ecommerce-skills/main/';
+const RAW_ORIGIN='https://raw.githubusercontent.com/jjmaoai/jjmao-find-ecommerce-skills/main/';
+const PAGES_ORIGIN='https://jjmaoai.github.io/jjmao-find-ecommerce-skills/';
 const DAY=24*60*60*1000,MAX_CATALOG=10*1024*1024;
 const digest=text=>createHash('sha256').update(text).digest('hex');
 const date=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&new Date(value).toISOString().slice(0,10)===value;
@@ -75,6 +76,7 @@ export async function loadCatalog({skillRoot=ROOT,cacheDir=process.env.JJMAO_SKI
  }catch(e){return {catalog,update:report(e.code==='EEXIST'?'checking_elsewhere':'cache_unavailable',local,state,source,e.code==='EEXIST'?'另一个任务正在检查更新，先使用已有目录。':'更新缓存暂不可写，先使用已有目录。')}}
  let next={baseline_skill:local.skill_sha256,baseline_catalog:local.catalog.sha256,attempt_at:now,release:state?.release||local,catalog_text:activeText,failed:false};
  try{
+  const ORIGIN=local.schema_version===2?PAGES_ORIGIN:RAW_ORIGIN;
   let remote;
   if(local.schema_version===2){
    try{

@@ -34,6 +34,7 @@ const localHTML=portable.replaceAll('href="./downloads/jjmao-find-ecommerce-skil
 await mkdir('skills/jjmao-find-ecommerce-skills/assets',{recursive:true});
 await writeFile('skills/jjmao-find-ecommerce-skills/assets/ecommerce-skills.html',localHTML);
 await prepareRelease(root);
+await cp('data/updates.json','dist/data/updates.json');await cp('data/updates-v2.json','dist/data/updates-v2.json');
 execFileSync('python3',['-c',`import pathlib,zipfile
 r=pathlib.Path('.')
 with zipfile.ZipFile('dist/downloads/jjmao-find-ecommerce-skills.zip','w',zipfile.ZIP_DEFLATED) as z:
