@@ -55,3 +55,15 @@ test('page code reads verification level instead of hardcoded unverified detail'
  assert(app.includes('${escape(verificationLabel(s))}'));
  assert(!app.includes('验证状态</dt><dd>来源已核对 · 业务未实测'));
 });
+
+test('v2 client downloads Pages data/catalog.json when remote v2 catalog changes',async t=>{
+ const dir=await mkdtemp(path.join(tmpdir(),'jjmao-v2-download-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const skillRoot=path.join(dir,'skill'),cacheDir=path.join(dir,'cache');await mkdir(path.join(skillRoot,'references'),{recursive:true});
+ const localText=readFileSync(new URL('../data/catalog-v2.json',import.meta.url),'utf8'),localRelease=JSON.parse(readFileSync(new URL('../data/updates-v2.json',import.meta.url),'utf8'));
+ await writeFile(path.join(skillRoot,'references/catalog.json'),localText);await writeFile(path.join(skillRoot,'references/release.json'),JSON.stringify(localRelease));
+ const newer=JSON.parse(localText);newer.updated_at='2026-12-22';const newerText=JSON.stringify(newer,null,2)+'\n';
+ const newerRelease={...localRelease,catalog:{...localRelease.catalog,updated_at:'2026-12-22',bytes:Buffer.byteLength(newerText),sha256:hash(newerText)}};
+ const calls=[];const fetcher=async(url)=>{calls.push(url);return new Response(url.endsWith('updates-v2.json')?JSON.stringify(newerRelease):newerText)};
+ const result=await loadCatalog({skillRoot,cacheDir,fetcher,now:Date.now(),force:true});
+ assert.equal(result.update.status,'checked');assert.equal(result.update.catalog_updated,true);assert.equal(result.catalog.updated_at,'2026-12-22');assert(calls[1].endsWith('/data/catalog.json'));assert(calls[1].includes('github.io'));
+});
