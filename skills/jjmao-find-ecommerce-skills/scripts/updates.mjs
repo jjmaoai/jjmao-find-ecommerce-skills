@@ -3,6 +3,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {homedir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {validateV2} from './catalog-v2.mjs';
 
 const ROOT=fileURLToPath(new URL('..',import.meta.url));
 const ORIGIN='https://raw.githubusercontent.com/jjmaoai/jjmao-find-ecommerce-skills/main/';
@@ -12,21 +13,22 @@ const date=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&ne
 const hash=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const required=(condition,message)=>{if(!condition)throw Error(message)};
 export function validateCatalog(c){
- required(c?.version===1&&date(c.updated_at)&&typeof c.coverage==='string'&&Array.isArray(c.skills)&&c.skills.length>0&&c.skills.length<=20000,'Invalid catalog');
+ required((c?.version===1||c?.version===2)&&date(c.updated_at)&&typeof c.coverage==='string'&&Array.isArray(c.skills)&&c.skills.length>0&&c.skills.length<=20000,'Invalid catalog');
  const ids=new Set();
  for(const s of c.skills){
   for(const k of ['id','name','title','summary','author','category','capability','repo','source_commit','source_url','checked_at','license','limitations','compatibility','cost','path'])required(typeof s?.[k]==='string'&&s[k].length>0&&s[k].length<20000,'Invalid skill field');
-  required(!ids.has(s.id)&&/^[a-z0-9-]+$/.test(s.name)&&/^[\w.-]+\/[\w.-]+$/.test(s.repo)&&/^[a-f0-9]{40}$/.test(s.source_commit)&&date(s.checked_at)&&s.tested===false,'Invalid skill identity');
+  required(!ids.has(s.id)&&/^[a-z0-9-]+$/.test(s.name)&&/^[\w.-]+\/[\w.-]+$/.test(s.repo)&&/^[a-f0-9]{40}$/.test(s.source_commit)&&date(s.checked_at)&&typeof s.tested==='boolean'&&(c.version===2||s.tested===false),'Invalid skill identity');
   required(!s.path.startsWith('/')&&!s.path.includes('\\')&&!s.path.split('/').includes('..'),'Invalid skill path');
   const url=new URL(s.source_url);required(url.protocol==='https:'&&url.hostname==='github.com'&&!url.username&&!url.password&&url.pathname.includes(s.source_commit),'Invalid source URL');
   for(const k of ['platforms','tags','requirements'])required(Array.isArray(s[k])&&s[k].length<=100&&s[k].every(v=>typeof v==='string'&&v.length<2000),'Invalid skill list');
   required(s.platforms.length>0,'Missing platform');ids.add(s.id);
  }
+ if(c.version===2)validateV2(c);
  return c;
 }
 export function validateRelease(r){
- required(r?.schema_version===1&&r.skill==='jjmao-find-ecommerce-skills'&&typeof r.skill_version==='string'&&/^\d+\.\d+\.\d+$/.test(r.skill_version)&&hash(r.skill_sha256),'Invalid release');
- required(r.catalog?.schema_version===1&&date(r.catalog.updated_at)&&hash(r.catalog.sha256)&&Number.isInteger(r.catalog.bytes)&&r.catalog.bytes>0&&r.catalog.bytes<=MAX_CATALOG&&Number.isInteger(r.catalog.count)&&r.catalog.count>0&&r.catalog.count<=20000,'Invalid catalog release');
+ required((r?.schema_version===1||r?.schema_version===2)&&r.skill==='jjmao-find-ecommerce-skills'&&typeof r.skill_version==='string'&&/^\d+\.\d+\.\d+$/.test(r.skill_version)&&hash(r.skill_sha256),'Invalid release');
+ required((r.catalog?.schema_version===1||r.catalog?.schema_version===2)&&r.catalog.schema_version===r.schema_version&&date(r.catalog.updated_at)&&hash(r.catalog.sha256)&&Number.isInteger(r.catalog.bytes)&&r.catalog.bytes>0&&r.catalog.bytes<=MAX_CATALOG&&Number.isInteger(r.catalog.count)&&r.catalog.count>0&&r.catalog.count<=20000,'Invalid catalog release');
  return r;
 }
 function validateSnapshot(text,release){
@@ -73,18 +75,29 @@ export async function loadCatalog({skillRoot=ROOT,cacheDir=process.env.JJMAO_SKI
  }catch(e){return {catalog,update:report(e.code==='EEXIST'?'checking_elsewhere':'cache_unavailable',local,state,source,e.code==='EEXIST'?'另一个任务正在检查更新，先使用已有目录。':'更新缓存暂不可写，先使用已有目录。')}}
  let next={baseline_skill:local.skill_sha256,baseline_catalog:local.catalog.sha256,attempt_at:now,release:state?.release||local,catalog_text:activeText,failed:false};
  try{
-  const signal=AbortSignal.timeout(timeoutMs);
-  const remote=validateRelease(JSON.parse(await fetchText(fetcher,ORIGIN+'data/updates.json',64000,signal)));
+  let remote;
+  if(local.schema_version===2){
+   try{
+    remote=validateRelease(JSON.parse(await fetchText(fetcher,ORIGIN+'data/updates-v2.json',64000,AbortSignal.timeout(timeoutMs))));
+    required(remote.catalog.schema_version===2,'Not a v2 release');
+   }catch{
+    remote=validateRelease(JSON.parse(await fetchText(fetcher,ORIGIN+'data/updates.json',64000,AbortSignal.timeout(timeoutMs))));
+    required(remote.catalog.schema_version===1,'Not a v1 release');
+   }
+  }else{
+   remote=validateRelease(JSON.parse(await fetchText(fetcher,ORIGIN+'data/updates.json',64000,AbortSignal.timeout(timeoutMs))));
+   required(remote.catalog.schema_version===1,'Not a v1 release');
+  }
   required(remote.catalog.updated_at>=catalog.updated_at,'Catalog rollback rejected');
   let downloaded=activeText;
-  if(remote.catalog.sha256!==digest(activeText))downloaded=await fetchText(fetcher,ORIGIN+'data/catalog.json',MAX_CATALOG,signal);
+  if(remote.catalog.sha256!==digest(activeText))downloaded=await fetchText(fetcher,ORIGIN+(remote.catalog.schema_version===2?'data/catalog-v2.json':'data/catalog.json'),MAX_CATALOG,AbortSignal.timeout(timeoutMs));
   const updated=validateSnapshot(downloaded,remote);const changed=digest(downloaded)!==digest(activeText);
   next={...next,release:remote,catalog_text:downloaded};await persist(stateFile,next);
   const result=report('checked',local,next,changed?'cache':source,changed?'电商技能目录已同步到最新版本。':'电商技能目录已是最新版本。');
   result.catalog_updated=changed;result.previous_count=catalog.skills.length;result.current_count=updated.skills.length;
   const oldIds=new Set(catalog.skills.map(s=>s.id)),newIds=new Set(updated.skills.map(s=>s.id));result.added_count=updated.skills.filter(s=>!oldIds.has(s.id)).length;result.removed_count=catalog.skills.filter(s=>!newIds.has(s.id)).length;return {catalog:updated,update:result};
- }catch{
-  next.failed=true;await persist(stateFile,next).catch(()=>{});
+ }catch(error){
+  next.failed=true;next.error=String(error?.message||error);await persist(stateFile,next).catch(()=>{});
   return {catalog,update:report('failed',local,next,source,'暂未能检查更新，先使用已有目录；一天后自动重试，也可手动检查。')};
  }finally{await lock.close().catch(()=>{});await unlink(lockFile).catch(()=>{})}
 }

@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "skill": "jjmao-find-ecommerce-skills",
-  "skill_version": "0.3.2",
-  "skill_sha256": "65103bc1e23dfdc7b36ee0cfef7bb3bb6a6a5b548ab300d691ff209c0d8a9f0f",
+  "skill_version": "0.4.0",
+  "skill_sha256": "1692c26e6da52cc209b91b365ef691116f66fa5cfff941936742cf32513f9eb3",
   "catalog": {
     "schema_version": 1,
     "updated_at": "2026-11-21",

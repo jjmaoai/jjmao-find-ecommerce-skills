@@ -116,6 +116,12 @@ node skills/jjmao-find-ecommerce-skills/scripts/search.mjs --query "TikTok 选�
 
 发布前运行 `npm run build`，自动同步 Skill 的目录、生成 SHA-256 校验信息及新版下载包。提交源码时须同时包含 `data/updates.json` 与 `skills/jjmao-find-ecommerce-skills/references/release.json`，并随目录一起发布；修改导航功能时维护 `skills/jjmao-find-ecommerce-skills/version.json` 的版本。功能指纹包括 Skill 正文、版本与脚本，不包含目录数据，因此目录更新不需要重新安装功能。版本清单不匹配的新旧内容会拒绝同步，下一次检查可重试。
 
+## v1 / v2 双轨目录
+
+`data/catalog.json` 是对旧版 0.3.2 客户端冻结的 v1 投影：保留全部条目的稳定 ID 与数量，`tested` 始终保守降级为 `false`。`data/catalog-v2.json` 是规范目录，增加 `verification_level`（来源已核对、安装已验证、业务已实测）、`availability`、验证证据、许可证策略、权限推导置信度和收费条件。`data/verification-records.json` 单独保存验证证据，`scripts/catalog-v2.mjs` 在构建时校验并生成 v2；缺少安装/业务证据的升级声明会导致构建失败。
+
+新版 0.4.0 客户端优先读取 `data/updates-v2.json` 与 `data/catalog-v2.json`，失败时回退旧 v1 清单；旧 0.3.2 只看到保持兼容的 `data/updates.json`。`npm run validate` 同时验证 v1、v2，并确认 v1 与 v2 的保守投影完全一致。页面详情和筛选读取 `verification_level`，不再硬编码“业务未实测”。
+
 
 ## 首次使用的本地网页引导
 

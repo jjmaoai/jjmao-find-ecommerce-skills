@@ -3,11 +3,16 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {prepareRelease} from './prepare-release.mjs';
+import {buildV2Catalog} from './catalog-v2.mjs';
 const root=fileURLToPath(new URL('..',import.meta.url));process.chdir(root);
-await mkdir('skills/jjmao-find-ecommerce-skills/references',{recursive:true});await cp('data/catalog.json','skills/jjmao-find-ecommerce-skills/references/catalog.json');await cp('src/search.mjs','skills/jjmao-find-ecommerce-skills/scripts/search-core.mjs');
-await mkdir('dist/downloads',{recursive:true});await cp('src','dist',{recursive:true});await mkdir('dist/data',{recursive:true});await cp('data/catalog.json','dist/data/catalog.json');await cp('data/review-summary.json','dist/data/review-summary.json');
+const v1Catalog=JSON.parse(await readFile('data/catalog.json','utf8'));
+const verificationRecords=JSON.parse(await readFile('data/verification-records.json','utf8'));
+const v2Catalog=buildV2Catalog(v1Catalog,verificationRecords);
+await writeFile('data/catalog-v2.json',JSON.stringify(v2Catalog,null,2)+'\n');
+await mkdir('skills/jjmao-find-ecommerce-skills/references',{recursive:true});await writeFile('skills/jjmao-find-ecommerce-skills/references/catalog.json',JSON.stringify(v2Catalog,null,2)+'\n');await cp('src/search.mjs','skills/jjmao-find-ecommerce-skills/scripts/search-core.mjs');await cp('scripts/catalog-v2.mjs','skills/jjmao-find-ecommerce-skills/scripts/catalog-v2.mjs');
+await mkdir('dist/downloads',{recursive:true});await cp('src','dist',{recursive:true});await mkdir('dist/data',{recursive:true});await writeFile('dist/data/catalog.json',JSON.stringify(v2Catalog,null,2)+'\n');await cp('data/catalog.json','dist/data/catalog-v1.json');await cp('data/review-summary.json','dist/data/review-summary.json');
 await writeFile('dist/llms.txt','# 电商技能库 · 电商 Skill 导航\n\n机器可读目录：/data/catalog.json\n导航技能下载：/downloads/jjmao-find-ecommerce-skills.zip\n来源已核对不表示业务已实测。目录是精选快照，并非全网索引。\n');
-const d=JSON.parse(await readFile('data/catalog.json','utf8'));
+const d=v2Catalog;
 // A portable, offline preview with the same code and catalog. Downloads remain relative.
 let html=await readFile('src/index.html','utf8');
 const authorPhoto=await readFile('src/assets/author/jjmao-logo.png');
@@ -40,4 +45,4 @@ with zipfile.ZipFile('dist/downloads/ecommerce-skills-hub-source.zip','w',zipfil
   for f in ([p] if p.is_file() else sorted(p.rglob('*'))):
    if f.is_file() and '__pycache__' not in f.parts:z.write(f,pathlib.Path('ecommerce-skills-hub')/f)
 `],{stdio:'inherit'});
-console.log(`Built static site, ${d.skills.length} catalog entries, navigation skill ZIP and source ZIP.`);
+console.log(`Built static site, ${d.skills.length} v2 catalog entries plus frozen v1 projection, navigation skill ZIP and source ZIP.`);
