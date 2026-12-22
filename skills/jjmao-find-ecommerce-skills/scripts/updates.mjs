@@ -92,7 +92,7 @@ export async function loadCatalog({skillRoot=ROOT,cacheDir=process.env.JJMAO_SKI
   }
   required(remote.catalog.updated_at>=catalog.updated_at,'Catalog rollback rejected');
   let downloaded=activeText;
-  if(remote.catalog.sha256!==digest(activeText))downloaded=await fetchText(fetcher,ORIGIN+(remote.catalog.schema_version===2?'data/catalog-v2.json':'data/catalog.json'),MAX_CATALOG,AbortSignal.timeout(timeoutMs));
+  if(remote.catalog.sha256!==digest(activeText))downloaded=await fetchText(fetcher,ORIGIN+'data/catalog.json',MAX_CATALOG,AbortSignal.timeout(timeoutMs));
   const updated=validateSnapshot(downloaded,remote);const changed=digest(downloaded)!==digest(activeText);
   next={...next,release:remote,catalog_text:downloaded};await persist(stateFile,next);
   const result=report('checked',local,next,changed?'cache':source,changed?'电商技能目录已同步到最新版本。':'电商技能目录已是最新版本。');
