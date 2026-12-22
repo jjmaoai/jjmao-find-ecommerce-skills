@@ -25,6 +25,10 @@ export function classifyCharge(value){
  const text=String(value||'').trim(),low=text.toLowerCase();
  if(!text)return {paid:'unknown',condition:'unknown',text};
  if(['免费','完全免费','0','无'].includes(low))return {paid:false,condition:'free',text};
+ if(/无需\s*api\s*key|不需要\s*api\s*key/i.test(text)){
+  if(runtimeTerms.some(term=>text.includes(term)))return {paid:false,condition:'skill_free_runtime_paid',text};
+  return {paid:false,condition:'free',text};
+ }
  if(serviceTerms.some(term=>low.includes(term)))return {paid:true,condition:'requires_paid_service',text};
  if(runtimeTerms.some(term=>text.includes(term)))return {paid:false,condition:'skill_free_runtime_paid',text};
  return {paid:'unknown',condition:'unknown',text};

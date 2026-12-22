@@ -9174,8 +9174,8 @@
       ],
       "permissions_confidence": "derived",
       "charge": {
-        "paid": true,
-        "condition": "requires_paid_service",
+        "paid": false,
+        "condition": "free",
         "text": "原文称无需 API Key；服务可用性、额度与当前价格未实测"
       }
     },
